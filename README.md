@@ -1,154 +1,114 @@
-# Shell London Reviews — Customer Experience Dashboard (Demo App)
+# CX Review Insights
 
-This is a simple interactive dashboard that helps a Customer Experience team quickly understand what customers are saying about Shell gas stations across London, based on Google Reviews.
+[![CI](https://github.com/mprathirao-stack/ShellCRM/actions/workflows/ci.yml/badge.svg)](https://github.com/mprathirao-stack/ShellCRM/actions/workflows/ci.yml)
+![Python 3.15](https://img.shields.io/badge/python-3.15-blue)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-It is designed for two types of users:
-1) **Managers / stakeholders** who want a high-level summary  
-2) **Analysts / CX team members** who want to explore individual stations and review evidence
+A customer-experience dashboard that turns hundreds of station reviews into a summary a manager can
+read in a minute: sentiment, the themes behind it, what's getting worse, and the reviews that prove
+it. Built for a CX or operations team at a retailer with many sites.
 
----
+![The executive summary: 119 reviews in the last 90 days, average rating 2.86, 39% negative, the top themes in positive and negative reviews, and the trend against the previous period](docs/img/home.png)
 
-## What this app helps you do
+> **The data is synthetic.** "Northgate Fuel" is a fictional retailer: 18 made-up stations in real
+> London boroughs and 574 generated reviews. No real company's reviews are used.
 
-### 1) Get an executive summary (overall view)
-The app shows:
-- Overall customer sentiment (positive / neutral / negative)
-- Average rating across stations
-- The main reasons people are happy or unhappy (cleanliness, staff, toilets, queues, etc.)
-- Whether things are getting better or worse compared to the previous period
-- Which stations are improving vs deteriorating
+## Why I built this
 
----
+Operations teams at multi-site businesses get a steady stream of reviews, and nobody has time to
+read them all. The useful questions are simple ("which sites have a toilet problem?", "what got
+worse this quarter?") but answering them by hand means scrolling through hundreds of comments, and
+the answer arrives without evidence an operations manager will act on.
 
-### 2) Explore stations on a map (drill down)
-The app includes a map of London with Shell stations shown as pins.
+This app answers those questions in seconds and always shows the reviews behind the answer. It
+speaks to **technical program and product roles in data and analytics, customer experience and
+operations**: turning unstructured feedback into metrics, trends and alerts that a business owner
+can act on.
 
-You can filter stations by:
-- Time period (last 30 / 90 / 365 days)
-- Minimum number of reviews
-- Average rating range
-- Borough (area)
+## What I decided
 
-When you select a station, the app shows:
-- Average rating and number of reviews
-- Sentiment breakdown (how many reviews were positive / neutral / negative)
-- Key themes mentioned in that station’s reviews
-- Examples of real customer comments (top positives and top negatives)
+| Decision | Why | Trade-off |
+| --- | --- | --- |
+| **Rules a person can read, not a black box**: VADER for sentiment, a keyword list for themes | A CX lead can see why a review was tagged "toilets", and edit the list in one place (`THEME_KEYWORDS`). | Misses sarcasm and themes phrased in unexpected words. |
+| **Every answer comes with evidence** | Managers act on a quoted review, not on a percentage. The chatbot and the station view both show the reviews behind each number. | More to read than a bare chart. |
+| **Spikes compare a site with its own past**, not with other sites | A busy site always has more complaints; what matters is a sudden change. A spike is at least 3 negative reviews in 30 days and at least twice that site's usual rate. | A brand-new site has no history to compare against. |
+| **A rule-based chatbot**, not an LLM | Answers are repeatable, free to run and can't invent a station or a number. | It only understands the question patterns it was written for, and says so when it doesn't. |
+| **Time windows end at the latest review**, not today | The demo looks the same whenever it's opened. | A real deployment would use today's date. |
 
----
+The full decision log is in [`docs/decisions.md`](docs/decisions.md).
 
-### 3) Ask questions using the chatbot (Q&A)
-The app includes a chatbot where you can ask questions like:
-- “Which stations have the most complaints about cleanliness?”
-- “What are the top reasons for 1-star reviews?”
-- “Which stations improved the most in the last 90 days?”
-- “Are there recurring mentions of safety concerns?”
-- “Summarize feedback about EV charging availability.”
+## What it shows
 
-The chatbot responds with:
-- Specific station names
-- Counts and rankings
-- Evidence snippets from real reviews
-- A warning if there is not enough information
+1. **Executive summary:** review count, average rating, negative share, the top themes in positive
+   and negative reviews, the change against the previous period, rising and falling themes, and
+   stations with a sudden spike in complaints.
+2. **Map explorer:** every station on a map of London, coloured by rating, with filters (time window,
+   review count, rating, sentiment, area, borough) and a drill-down with each station's best and
+   worst recent reviews.
+3. **Chatbot:** questions in plain English, such as "Which stations have the most complaints about
+   cleanliness?", answered with a ranked table and the reviews as evidence.
 
----
+<img src="docs/img/map.png" alt="The map explorer: London stations coloured green, amber or red by average rating, with filters on the left" width="49%"> <img src="docs/img/chatbot.png" alt="The chatbot answering which stations have the most cleanliness complaints, with a table and four quoted reviews" width="49%">
 
-## What makes this useful for a CX team
+## Results
 
-Instead of reading hundreds of reviews manually, the app:
-- Summarizes the overall story in seconds
-- Highlights recurring issues
-- Helps spot trends (what is getting worse or better)
-- Provides supporting review examples to share with operations teams
+- **On the synthetic data** (last 90 days): 119 reviews across 18 stations, average rating 2.86,
+  39% negative; complaints in the window mention safety most (8), then EV charging (6). These describe
+  made-up data, not a real business.
+- **Quality:** 16 tests on the analysis logic (themes, sentiment, station metrics, period comparison,
+  spike detection and the bundled data), with ruff lint and format and ty type checks, all run in CI
+  on every push.
 
----
+## Tech stack
 
-## What data the app uses
+Python 3.15 · Streamlit · pandas · pydeck (map) · VADER sentiment · uv · ruff · ty · pytest
 
-The app uses two simple datasets:
+## Run it in 60 seconds
 
-### 1) Station list
-Each station includes:
-- Station name
-- Location (latitude/longitude)
-- Address
-- Borough
+Needs [uv](https://docs.astral.sh/uv/).
 
-### 2) Review list
-Each review includes:
-- Station ID
-- Star rating (1–5)
-- Review text
-- Review date
+```bash
+git clone https://github.com/mprathirao-stack/ShellCRM && cd ShellCRM
+uv run streamlit run app/Home.py      # opens http://localhost:8501
+```
 
----
+`uv run pytest` runs the tests; `uv run ruff check && uv run ty check` runs lint and types.
 
-## How sentiment is calculated (simple explanation)
+## How it works
 
-The app reads the review text and classifies it as:
-- **Positive**
-- **Neutral**
-- **Negative**
+```
+data/stations.csv ─┐
+                   ├─▶ utils.enrich_reviews: themes (keyword list) + sentiment (VADER)
+data/reviews.csv ──┘                │
+                                    ├─▶ Home: summary, period comparison, spikes
+                                    ├─▶ Map Explorer: per-station metrics, filters, evidence
+                                    └─▶ Chatbot: match the question to a pattern, answer with evidence
+```
 
-This is done automatically using a standard sentiment model (VADER), commonly used for short customer feedback.
+- **[`app/utils.py`](app/utils.py)**: all the analysis. Theme tagging, sentiment labels, the
+  overall and per-station metrics, the "this period vs the last" comparison and spike detection.
+  Plain functions, tested in [`tests/test_utils.py`](tests/test_utils.py).
+- **[`app/Home.py`](app/Home.py)**, **[`app/pages/`](app/pages/)**: the three pages. They load the
+  data once, call `utils`, and lay out the results.
+- **[`data/`](data/)**: the synthetic stations and reviews.
 
----
+## Limitations and what's next
 
-## How themes are detected (simple explanation)
+- Themes come from keywords, so "the loo was spotless" counts but "facilities were a disgrace"
+  doesn't. Next: a small topic model, checked against the keyword list.
+- The chatbot handles set question patterns. Next: an LLM that may only answer from the
+  retrieved reviews and must quote them, keeping the evidence-first rule.
+- Alerts: a weekly email listing new spikes, for the site's manager.
 
-The app looks for common words related to key experience topics, such as:
-- Cleanliness
-- Toilets
-- Staff behavior
-- Queues and waiting time
-- Safety
-- EV charging
-- Car wash
+See [`docs/roadmap.md`](docs/roadmap.md).
 
-A review can mention more than one theme.
+## Docs
 
----
+- [`docs/one-pager.md`](docs/one-pager.md): the problem, users, success measures and scope
+- [`docs/decisions.md`](docs/decisions.md): the decision log
+- [`docs/roadmap.md`](docs/roadmap.md): milestones
+- [`docs/resume-and-linkedin.md`](docs/resume-and-linkedin.md): résumé bullet and LinkedIn blurb
 
-## Pages in the app
+## License
 
-### 1) Home (Executive Summary)
-A management-friendly summary of sentiment, drivers, and trends.
-
-### 2) Map Explorer
-Interactive station exploration with filters, station drilldown, and evidence.
-
-### 3) Chatbot
-A Q&A interface for quick investigation with evidence-based answers.
-
----
-
-## Notes / Limitations (important)
-
-This is a demo-ready app designed to be simple and explainable.
-
-- Themes are detected using keyword matching (not deep AI topic modeling)
-- The chatbot is rule-based (not a full AI assistant)
-- Results depend on the volume and quality of review data available
-
----
-
-## Future enhancements (optional)
-
-If this were extended into a production system, it could include:
-- Smarter AI topic modeling
-- LLM-based chatbot (ChatGPT / Azure OpenAI)
-- Alerts for sudden spikes in complaints
-- Better trend analysis across weeks/months
-- Automatic station clustering by area
-
----
-
-## Deployment
-The app can be deployed as a shareable web link using Streamlit Cloud.
-
----
-
-## Summary
-This project provides a fast, practical way to understand customer sentiment and operational issues across Shell stations in London, using real review evidence and easy exploration tools.
-
-App URL: https://shellcrm-h8zuarutxfnupkhdkwb2dr.streamlit.app/
+MIT. See [LICENSE](LICENSE).
