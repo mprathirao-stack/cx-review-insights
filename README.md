@@ -1,6 +1,6 @@
 # CX Review Insights
 
-[![CI](https://github.com/mprathirao-stack/ShellCRM/actions/workflows/ci.yml/badge.svg)](https://github.com/mprathirao-stack/ShellCRM/actions/workflows/ci.yml)
+[![CI](https://github.com/mprathirao-stack/cx-review-insights/actions/workflows/ci.yml/badge.svg)](https://github.com/mprathirao-stack/cx-review-insights/actions/workflows/ci.yml)
 ![Python 3.15](https://img.shields.io/badge/python-3.15-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
@@ -68,7 +68,7 @@ Python 3.15 · Streamlit · pandas · pydeck (map) · VADER sentiment · uv · r
 Needs [uv](https://docs.astral.sh/uv/).
 
 ```bash
-git clone https://github.com/mprathirao-stack/ShellCRM && cd ShellCRM
+git clone https://github.com/mprathirao-stack/cx-review-insights && cd cx-review-insights
 uv run streamlit run app/Home.py      # opens http://localhost:8501
 ```
 
