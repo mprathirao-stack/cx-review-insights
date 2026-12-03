@@ -76,13 +76,13 @@ uv run streamlit run app/Home.py      # opens http://localhost:8501
 
 ## How it works
 
-```
-data/stations.csv ─┐
-                   ├─▶ utils.enrich_reviews: themes (keyword list) + sentiment (VADER)
-data/reviews.csv ──┘                │
-                                    ├─▶ Home: summary, period comparison, spikes
-                                    ├─▶ Map Explorer: per-station metrics, filters, evidence
-                                    └─▶ Chatbot: match the question to a pattern, answer with evidence
+```mermaid
+flowchart LR
+    S["data/stations.csv"] --> E["utils.enrich_reviews<br/>themes (keyword list) + sentiment (VADER)"]
+    R["data/reviews.csv"] --> E
+    E --> H["Home<br/>summary, period comparison, spikes"]
+    E --> M["Map Explorer<br/>per-station metrics, filters, evidence"]
+    E --> C["Chatbot<br/>matches the question to a pattern,<br/>answers with evidence"]
 ```
 
 - **[`app/utils.py`](app/utils.py)**: all the analysis. Theme tagging, sentiment labels, the
