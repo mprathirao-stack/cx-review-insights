@@ -1,13 +1,13 @@
 import re
+
 import pandas as pd
 import streamlit as st
-
 from utils import (
-    load_data,
-    enrich_reviews,
-    make_reviews_window,
-    compute_station_metrics,
     compute_overall_summary,
+    compute_station_metrics,
+    enrich_reviews,
+    load_data,
+    make_reviews_window,
     top_themes_from,
 )
 
@@ -26,13 +26,19 @@ min_snippets = st.sidebar.slider("Evidence snippets to show", 2, 8, 4, 1)
 
 reviews_window, reviews_prior, cutoff, max_date = make_reviews_window(reviews_enriched, window_days)
 
-st.caption(f"Answering using reviews from last {window_days} days (based on latest review date: {max_date.date()})")
+st.caption(
+    f"Answering using reviews from last {window_days} days (based on latest review date: {max_date.date()})"
+)
+
 
 # ----------------------------
 # Helpers (local to this page)
 # ----------------------------
 def join_station_meta(df: pd.DataFrame) -> pd.DataFrame:
-    return df.merge(stations[["station_id", "name", "address", "borough", "region"]], on="station_id", how="left")
+    return df.merge(
+        stations[["station_id", "name", "address", "borough", "region"]], on="station_id", how="left"
+    )
+
 
 def format_snippet(row) -> str:
     date = row["review_date"].date() if pd.notnull(row["review_date"]) else ""
@@ -41,6 +47,7 @@ def format_snippet(row) -> str:
     if len(text) > 160:
         text = text[:160].rstrip() + "…"
     return f"- **{row['name']}** ({row['borough']}) — ⭐{rating} — {date}\n  “{text}”"
+
 
 def top_stations_by_theme(theme: str, df: pd.DataFrame, min_mentions: int = 1, top_n: int = 5):
     themed = df[df["themes"].apply(lambda t: theme in t)].copy()
@@ -51,6 +58,7 @@ def top_stations_by_theme(theme: str, df: pd.DataFrame, min_mentions: int = 1, t
     counts = counts[counts["mentions"] >= min_mentions].sort_values("mentions", ascending=False).head(top_n)
     counts = join_station_meta(counts)
     return counts, themed
+
 
 def pick_snippets(df: pd.DataFrame, n: int, prefer: str = "negative"):
     d = df.copy()
@@ -66,11 +74,14 @@ def pick_snippets(df: pd.DataFrame, n: int, prefer: str = "negative"):
         d = d.sort_values(["rating", "review_date"], ascending=[True, False])
     return join_station_meta(d.head(n))
 
+
 def insufficient(msg: str):
     st.warning(msg)
 
+
 def render_table(df: pd.DataFrame, cols: list):
     st.dataframe(df[cols], use_container_width=True)
+
 
 # ----------------------------
 # Station name recognition
@@ -79,10 +90,11 @@ def find_station_mentions(ql: str):
     matches = []
     for _, srow in stations.iterrows():
         name = srow["name"].lower()
-        short = name.replace("shell ", "").strip()
+        short = name.replace("northgate ", "").strip()
         if name in ql or (short and len(short) > 3 and short in ql):
             matches.append(srow["station_id"])
     return matches
+
 
 # ----------------------------
 # Theme taxonomy
@@ -98,32 +110,55 @@ THEME_ALIASES = {
     "car_wash": ["car wash", "jet wash", "vacuum"],
 }
 
+
 def detect_theme(ql: str):
     for theme, words in THEME_ALIASES.items():
         if any(w in ql for w in words):
             return theme
     return None
 
+
 # ----------------------------
 # Ranking questions ("best station", "most reviewed", etc.)
 # ----------------------------
 RANKING_PHRASES = {
-    "best_rated": ["best rated", "highest rated", "best station", "top rated", "best rewarded",
-                   "highest rating", "top station", "highly rated", "favourite station", "favorite station"],
+    "best_rated": [
+        "best rated",
+        "highest rated",
+        "best station",
+        "top rated",
+        "best rewarded",
+        "highest rating",
+        "top station",
+        "highly rated",
+        "favourite station",
+        "favorite station",
+    ],
     "worst_rated": ["worst rated", "lowest rated", "worst station", "poorest rated", "lowest rating"],
-    "most_reviewed": ["most reviewed", "most popular", "busiest", "most visited", "highest volume", "most reviews"],
+    "most_reviewed": [
+        "most reviewed",
+        "most popular",
+        "busiest",
+        "most visited",
+        "highest volume",
+        "most reviews",
+    ],
     "least_reviewed": ["least reviewed", "fewest reviews", "lowest volume", "least popular"],
 }
+
 
 def detect_ranking(ql: str):
     for key, phrases in RANKING_PHRASES.items():
         if any(p in ql for p in phrases):
             return key
-    if ("best" in ql or "top" in ql or "highest" in ql) and ("station" in ql or "rated" in ql or "reward" in ql or "rating" in ql):
+    if ("best" in ql or "top" in ql or "highest" in ql) and (
+        "station" in ql or "rated" in ql or "reward" in ql or "rating" in ql
+    ):
         return "best_rated"
     if ("worst" in ql or "lowest" in ql) and ("station" in ql or "rated" in ql or "rating" in ql):
         return "worst_rated"
     return None
+
 
 def render_ranking(kind: str):
     metrics = compute_station_metrics(stations, reviews_window)
@@ -152,6 +187,7 @@ def render_ranking(kind: str):
     for _, row in pick_snippets(evid_src, min_snippets, prefer=prefer).iterrows():
         st.write(format_snippet(row))
 
+
 # ----------------------------
 # Improving / deteriorating stations
 # ----------------------------
@@ -172,6 +208,7 @@ def station_trend_comparison(top_n: int = 5):
     comp["delta_neg_pct"] = comp["neg_pct_cur"] - comp["neg_pct_prev"]
     return comp[comp["review_count_cur"] > 0].copy()
 
+
 def render_trend(direction: str):
     comp = station_trend_comparison()
     if comp.empty:
@@ -184,7 +221,7 @@ def render_trend(direction: str):
     label = "Most improved" if direction == "improved" else "Most deteriorated"
     st.markdown(f"### {label} stations (last {window_days} vs prior {window_days} days)")
     show = ranked[["name", "borough", "delta_rating", "delta_neg_pct", "review_count_cur"]].copy()
-    show["delta_neg_pct"] = show["delta_neg_pct"].apply(lambda x: f"{x*100:+.0f}%")
+    show["delta_neg_pct"] = show["delta_neg_pct"].apply(lambda x: f"{x * 100:+.0f}%")
     render_table(show, list(show.columns))
 
     top_ids = ranked["station_id"].tolist()[:2]
@@ -193,6 +230,7 @@ def render_trend(direction: str):
     st.markdown("### Evidence")
     for _, row in pick_snippets(evid_src, min_snippets, prefer=prefer).iterrows():
         st.write(format_snippet(row))
+
 
 # ----------------------------
 # Overall summary
@@ -207,7 +245,7 @@ def render_overall_summary(scope_df: pd.DataFrame, scope_label: str):
     st.write(
         f"**{summary['reviews']}** reviews, average rating **{summary['avg_rating']:.2f}** — "
         f"✅ {summary['pos']} positive · 😐 {summary['neu']} neutral · ❌ {summary['neg']} negative "
-        f"({round(summary['neg_pct']*100)}% negative)."
+        f"({round(summary['neg_pct'] * 100)}% negative)."
     )
 
     pos_themes = top_themes_from(scope_df[scope_df["sentiment_label"] == "positive"], n=5)
@@ -221,6 +259,7 @@ def render_overall_summary(scope_df: pd.DataFrame, scope_label: str):
         st.markdown("**Top complaint themes**")
         st.write(", ".join(f"{t} ({c})" for t, c in neg_themes) if neg_themes else "None detected")
 
+
 # ----------------------------
 # Region / borough detection
 # ----------------------------
@@ -232,6 +271,7 @@ def detect_region_or_borough(ql: str):
         if borough.lower() in ql:
             return "borough", borough
     return None, None
+
 
 # ----------------------------
 # Main intent router
@@ -247,7 +287,9 @@ def answer_question(question: str):
         srow = stations[stations["station_id"] == sid].iloc[0]
         srevs = reviews_window[reviews_window["station_id"] == sid]
         if srevs.empty:
-            insufficient(f"No reviews for **{srow['name']}** in the last {window_days} days. Try a longer time window.")
+            insufficient(
+                f"No reviews for **{srow['name']}** in the last {window_days} days. Try a longer time window."
+            )
             return
 
         metrics_row = compute_station_metrics(stations, reviews_window)
@@ -271,7 +313,10 @@ def answer_question(question: str):
                     st.write(format_snippet(row))
         else:
             top_themes = top_themes_from(srevs, n=5)
-            st.write("**Key themes:** " + (", ".join(f"{t} ({c})" for t, c in top_themes) if top_themes else "None detected"))
+            st.write(
+                "**Key themes:** "
+                + (", ".join(f"{t} ({c})" for t, c in top_themes) if top_themes else "None detected")
+            )
             pos = srevs[srevs["rating"] >= 4].sort_values("review_date", ascending=False).head(3)
             neg = srevs[srevs["rating"] <= 2].sort_values("review_date", ascending=False).head(3)
             c1, c2 = st.columns(2)
@@ -299,7 +344,10 @@ def answer_question(question: str):
     if any(w in ql for w in ["improv", "getting better", "turnaround", "recovered"]):
         render_trend("improved")
         return
-    if any(w in ql for w in ["deteriorat", "worsen", "declin", "getting worse", "dropping", "sliding", "regressed"]):
+    if any(
+        w in ql
+        for w in ["deteriorat", "worsen", "declin", "getting worse", "dropping", "sliding", "regressed"]
+    ):
         render_trend("deteriorated")
         return
 
@@ -349,19 +397,32 @@ def answer_question(question: str):
     # 6) Theme-based question (complaints, praise, or general feedback about a theme)
     theme = detect_theme(ql)
     if theme:
-        neg_cue = any(w in ql for w in ["complain", "complaint", "issue", "problem", "bad", "negative", "concern", "worst"])
+        neg_cue = any(
+            w in ql
+            for w in ["complain", "complaint", "issue", "problem", "bad", "negative", "concern", "worst"]
+        )
         pos_cue = any(w in ql for w in ["praise", "positive feedback", "good", "great", "recommend", "love"])
 
         if neg_cue and not pos_cue:
-            focus_df, focus_word, prefer = reviews_window[reviews_window["sentiment_label"] == "negative"], "negative", "negative"
+            focus_df, focus_word, prefer = (
+                reviews_window[reviews_window["sentiment_label"] == "negative"],
+                "negative",
+                "negative",
+            )
         elif pos_cue and not neg_cue:
-            focus_df, focus_word, prefer = reviews_window[reviews_window["sentiment_label"] == "positive"], "positive", "positive"
+            focus_df, focus_word, prefer = (
+                reviews_window[reviews_window["sentiment_label"] == "positive"],
+                "positive",
+                "positive",
+            )
         else:
             focus_df, focus_word, prefer = reviews_window, "overall", "negative"
 
         counts, themed = top_stations_by_theme(theme, focus_df, min_mentions=1, top_n=5)
         if counts.empty:
-            insufficient(f"I couldn't find {focus_word} mentions of **{theme}** in the last {window_days} days.")
+            insufficient(
+                f"I couldn't find {focus_word} mentions of **{theme}** in the last {window_days} days."
+            )
             return
 
         st.markdown(f"### Stations with {focus_word} mentions of **{theme}** (last {window_days} days)")
@@ -373,8 +434,19 @@ def answer_question(question: str):
         return
 
     # 7) Overall / general sentiment questions
-    if any(w in ql for w in ["overall", "in general", "how are we doing", "general sentiment", "summary",
-                              "how is shell doing", "how's it going", "how are things"]):
+    if any(
+        w in ql
+        for w in [
+            "overall",
+            "in general",
+            "how are we doing",
+            "general sentiment",
+            "summary",
+            "how is northgate doing",
+            "how's it going",
+            "how are things",
+        ]
+    ):
         render_overall_summary(reviews_window, "all London stations")
         return
 
@@ -394,6 +466,7 @@ def answer_question(question: str):
         "- Are there recurring mentions of safety concerns?\n"
         "- Summarize common feedback about EV charging availability."
     )
+
 
 # ----------------------------
 # Chat UI (Streamlit chat)
@@ -415,4 +488,6 @@ if prompt:
     with st.chat_message("assistant"):
         answer_question(prompt)
 
-    st.session_state.chat_history.append({"role": "assistant", "content": "_Answered using review evidence above._"})
+    st.session_state.chat_history.append(
+        {"role": "assistant", "content": "_Answered using review evidence above._"}
+    )

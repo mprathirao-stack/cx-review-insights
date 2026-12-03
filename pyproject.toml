@@ -1,0 +1,39 @@
+[project]
+name = "cx-review-insights"
+version = "0.1.0"
+description = "A customer-experience dashboard for a fictional fuel retailer: sentiment, themes, spikes and evidence from synthetic reviews."
+requires-python = ">=3.15"
+dependencies = [
+    "altair>=6.3.0",
+    "pandas>=3.1.2",
+    "pydeck>=0.9.3",
+    "streamlit>=1.68.0",
+    "vadersentiment>=3.3.2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+    "ty>=1.0.0",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py315"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+# E501: the formatter handles line length; the leftovers are long display strings.
+# RUF001: en dashes in display text ("4–5 stars") are intended.
+ignore = ["E501", "RUF001"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["app"]
+# vaderSentiment (2020) still calls codecs.open; harmless until a future Python removes it.
+filterwarnings = ["ignore:codecs.open\\(\\) is deprecated:DeprecationWarning"]
+
+[tool.ty.environment]
+# The app runs with app/ on the path (streamlit run app/Home.py), and so do the tests.
+extra-paths = ["app"]

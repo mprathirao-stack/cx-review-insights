@@ -1,9 +1,9 @@
-import pandas as pd
-import streamlit as st
-import pydeck as pdk
-
 from collections import Counter
-from utils import load_data, enrich_reviews, compute_station_metrics
+
+import pandas as pd
+import pydeck as pdk
+import streamlit as st
+from utils import compute_station_metrics, enrich_reviews, load_data
 
 st.set_page_config(page_title="Map Explorer", layout="wide")
 st.title("Map Explorer")
@@ -22,10 +22,10 @@ sentiment_filter = st.sidebar.multiselect(
     default=["positive", "neutral", "negative"],
 )
 
-regions = ["All"] + sorted(stations["region"].dropna().unique().tolist())
+regions = ["All", *sorted(stations["region"].dropna().unique().tolist())]
 region_filter = st.sidebar.selectbox("Area (East/West/Central)", regions, index=0)
 
-boroughs = ["All"] + sorted(stations["borough"].dropna().unique().tolist())
+boroughs = ["All", *sorted(stations["borough"].dropna().unique().tolist())]
 borough_filter = st.sidebar.selectbox("Borough", boroughs, index=0)
 
 # Filter reviews by window
@@ -37,11 +37,15 @@ reviews_window = reviews_enriched[reviews_enriched["review_date"] >= cutoff].cop
 stations_view = compute_station_metrics(stations, reviews_window)
 
 
-def dominant_sentiment(row):
-    counts = {"positive": row["pos_count"], "neutral": row["neu_count"], "negative": row["neg_count"]}
+def dominant_sentiment(row: pd.Series) -> str:
+    counts = {
+        "positive": int(row["pos_count"]),
+        "neutral": int(row["neu_count"]),
+        "negative": int(row["neg_count"]),
+    }
     if max(counts.values()) == 0:
         return "neutral"
-    return max(counts, key=counts.get)
+    return max(counts, key=lambda label: counts[label])
 
 
 stations_view["dominant_sentiment"] = stations_view.apply(dominant_sentiment, axis=1)
@@ -54,10 +58,10 @@ if borough_filter != "All":
     filtered = filtered[filtered["borough"] == borough_filter]
 
 filtered = filtered[
-    (filtered["review_count"] >= min_reviews) &
-    (filtered["avg_rating"] >= rating_range[0]) &
-    (filtered["avg_rating"] <= rating_range[1]) &
-    (filtered["dominant_sentiment"].isin(sentiment_filter))
+    (filtered["review_count"] >= min_reviews)
+    & (filtered["avg_rating"] >= rating_range[0])
+    & (filtered["avg_rating"] <= rating_range[1])
+    & (filtered["dominant_sentiment"].isin(sentiment_filter))
 ].copy()
 
 st.write(f"Showing **{len(filtered)}** stations")
@@ -69,14 +73,13 @@ if filtered.empty:
     st.info("No stations match the current filters. Try widening the filters.")
     selected_station_id = None
 else:
-    station_options = (
-        filtered.sort_values(["avg_rating", "review_count"], ascending=[False, False])
-        .assign(label=lambda d: d["name"] + " — " + d["address"])
+    station_options = filtered.sort_values(["avg_rating", "review_count"], ascending=[False, False]).assign(
+        label=lambda d: d["name"] + " — " + d["address"]
     )
     selected_label = st.selectbox("Select a station", station_options["label"].tolist(), index=0)
-    selected_station_id = station_options.loc[
-        station_options["label"] == selected_label, "station_id"
-    ].iloc[0]
+    selected_station_id = station_options.loc[station_options["label"] == selected_label, "station_id"].iloc[
+        0
+    ]
 
 if selected_station_id:
     station_row = stations_view[stations_view["station_id"] == selected_station_id].iloc[0]
@@ -99,7 +102,9 @@ if selected_station_id:
         st.metric("Avg rating", station_row["avg_rating_display"])
         st.metric("Reviews (window)", station_row["review_count"])
         st.metric("Negative %", station_row["neg_pct_display"])
-        st.write(f"Sentiment: ✅ {station_row['pos_count']}  •  😐 {station_row['neu_count']}  •  ❌ {station_row['neg_count']}")
+        st.write(
+            f"Sentiment: ✅ {station_row['pos_count']}  •  😐 {station_row['neu_count']}  •  ❌ {station_row['neg_count']}"
+        )
         st.write("**Key themes (window):** " + (", ".join(top_themes) if top_themes else "None detected"))
 
     with right:
@@ -176,6 +181,8 @@ st.caption("🟢 avg rating ≥ 4.0   🟠 3.0–3.9   🔴 < 3.0   ⚪ no revie
 # Table
 st.subheader("Station summary")
 st.dataframe(
-    filtered[["name", "region", "borough", "avg_rating", "review_count", "neg_pct_display", "dominant_sentiment"]],
+    filtered[
+        ["name", "region", "borough", "avg_rating", "review_count", "neg_pct_display", "dominant_sentiment"]
+    ],
     use_container_width=True,
 )

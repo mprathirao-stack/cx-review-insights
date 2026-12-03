@@ -1,13 +1,17 @@
 import pandas as pd
 import streamlit as st
-
 from utils import (
-    load_data, enrich_reviews, compute_station_metrics, compute_overall_summary, top_themes_from,
-    theme_deltas, detect_spikes
+    compute_overall_summary,
+    compute_station_metrics,
+    detect_spikes,
+    enrich_reviews,
+    load_data,
+    theme_deltas,
+    top_themes_from,
 )
 
-st.set_page_config(page_title="Shell London Reviews", layout="wide")
-st.title("Shell London Reviews — Executive Summary")
+st.set_page_config(page_title="Northgate Fuel London Reviews (fictional)", layout="wide")
+st.title("Northgate Fuel London Reviews (fictional) — Executive Summary")
 
 stations, reviews = load_data()
 reviews_enriched = enrich_reviews(reviews)
@@ -27,12 +31,14 @@ with c1:
 with c2:
     st.metric("Avg rating", f"{summary['avg_rating']:.2f}" if summary["reviews"] > 0 else "N/A")
 with c3:
-    st.metric("Negative %", f"{round(summary['neg_pct']*100):.0f}%")
+    st.metric("Negative %", f"{round(summary['neg_pct'] * 100):.0f}%")
 with c4:
     st.metric("Stations covered", stations.shape[0])
 
 st.write("### Sentiment split (window)")
-st.write(f"✅ Positive: **{summary['pos']}**   |   😐 Neutral: **{summary['neu']}**   |   ❌ Negative: **{summary['neg']}**")
+st.write(
+    f"✅ Positive: **{summary['pos']}**   |   😐 Neutral: **{summary['neu']}**   |   ❌ Negative: **{summary['neg']}**"
+)
 
 st.write("### Main experience drivers (themes)")
 pos_reviews = reviews_window[reviews_window["sentiment_label"] == "positive"]
@@ -63,8 +69,7 @@ prior_start = cutoff - pd.Timedelta(days=int(time_window_days))
 prior_end = cutoff
 
 reviews_prior = reviews_enriched[
-    (reviews_enriched["review_date"] >= prior_start) &
-    (reviews_enriched["review_date"] < prior_end)
+    (reviews_enriched["review_date"] >= prior_start) & (reviews_enriched["review_date"] < prior_end)
 ].copy()
 
 cur = compute_overall_summary(reviews_window)
@@ -77,7 +82,7 @@ t1, t2, t3 = st.columns(3)
 with t1:
     st.metric("Avg rating change", f"{delta_rating:+.2f}")
 with t2:
-    st.metric("Negative % change", f"{round(delta_neg*100):+.0f}%")
+    st.metric("Negative % change", f"{round(delta_neg * 100):+.0f}%")
 with t3:
     st.metric("Prior period reviews", prev["reviews"])
 
@@ -112,14 +117,18 @@ spikes = detect_spikes(stations, reviews_enriched, max_date, spike_days=30, base
 if spikes.empty:
     st.caption("No stations show a sudden spike in negative reviews right now.")
 else:
-    show_spikes = spikes[["name", "borough", "top_theme", "spike_neg_count", "baseline_neg_count", "ratio"]].copy()
+    show_spikes = spikes[
+        ["name", "borough", "top_theme", "spike_neg_count", "baseline_neg_count", "ratio"]
+    ].copy()
     show_spikes["ratio"] = show_spikes["ratio"].apply(lambda x: "∞" if x == float("inf") else f"{x:.1f}x")
-    show_spikes = show_spikes.rename(columns={
-        "top_theme": "driven by",
-        "spike_neg_count": "negative reviews (last 30d)",
-        "baseline_neg_count": "negative reviews (prior 180d, per 30d)",
-        "ratio": "vs baseline",
-    })
+    show_spikes = show_spikes.rename(
+        columns={
+            "top_theme": "driven by",
+            "spike_neg_count": "negative reviews (last 30d)",
+            "baseline_neg_count": "negative reviews (prior 180d, per 30d)",
+            "ratio": "vs baseline",
+        }
+    )
     st.dataframe(show_spikes, use_container_width=True, hide_index=True)
     st.caption("Flagged when negative reviews in the last 30 days run well above the station's normal rate.")
 
