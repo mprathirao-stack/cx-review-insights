@@ -20,10 +20,7 @@ read them all. The useful questions are simple ("which sites have a toilet probl
 worse this quarter?") but answering them by hand means scrolling through hundreds of comments, and
 the answer arrives without evidence an operations manager will act on.
 
-This app answers those questions in seconds and always shows the reviews behind the answer. It
-speaks to **technical program and product roles in data and analytics, customer experience and
-operations**: turning unstructured feedback into metrics, trends and alerts that a business owner
-can act on.
+This app answers those questions in seconds and always shows the reviews behind the answer.
 
 ## What I decided
 
@@ -107,7 +104,6 @@ See [`docs/roadmap.md`](docs/roadmap.md).
 - [`docs/one-pager.md`](docs/one-pager.md): the problem, users, success measures and scope
 - [`docs/decisions.md`](docs/decisions.md): the decision log
 - [`docs/roadmap.md`](docs/roadmap.md): milestones
-- [`docs/resume-and-linkedin.md`](docs/resume-and-linkedin.md): résumé bullet and LinkedIn blurb
 
 ## License
 
